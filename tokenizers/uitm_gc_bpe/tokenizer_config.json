@@ -1,0 +1,39 @@
+{
+  "added_tokens_decoder": {
+    "0": {
+      "content": "<pad>",
+      "special": true,
+      "lstrip": false,
+      "normalized": false,
+      "rstrip": false,
+      "single_word": false
+    },
+    "1": {
+      "content": "<unk>",
+      "special": true,
+      "lstrip": false,
+      "normalized": false,
+      "rstrip": false,
+      "single_word": false
+    },
+    "2": {
+      "content": "</s>",
+      "special": true,
+      "lstrip": false,
+      "normalized": false,
+      "rstrip": false,
+      "single_word": false
+    }
+  },
+  "auto_map": {
+    "AutoTokenizer": [
+      "tokenization_uitm_gc_bpe.UITMGCBPETokenizer",
+      null
+    ]
+  },
+  "tokenizer_class": "UITMGCBPETokenizer",
+  "model_max_length": 2048,
+  "pad_token": "<pad>",
+  "unk_token": "<unk>",
+  "eos_token": "</s>"
+}

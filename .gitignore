@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+_cache/
+data/
+outputs/
+logs*/
+artifacts/
+*.tar
