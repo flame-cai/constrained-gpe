@@ -1,4 +1,4 @@
-# Constrained BPE and Comparison to other Indic Tokenizers
+# Performance of Grapheme-Based Tokenizers on Word-level and Natural Language Understanding tasks for Indic Languages
 
 ## Layout
 
