@@ -1,8 +1,12 @@
-"""v6 step 4: intrinsic metrics on FLORES (fertility, Renyi alpha=2.5,
-percentile_freq[3-83]) for all v6 base GC and GC+BPE variants.
+"""Step 4: intrinsic metrics on FLORES (fertility, Renyi alpha=2.5,
+percentile_freq[3-83]) for all base GC and GC+BPE variants.
 
-Discovers any tokenizer under v6/artifacts/ that has a vocab.json +
+Discovers any tokenizer under ``experiment1/artifacts/`` and under the
+top-level ``tokenizers/`` directory that has a vocab.json +
 tokenizer_config.json. Prints one row per tokenizer.
+
+Env:
+  DATA_ROOT  (default ``./data``)  expects ``<DATA_ROOT>/flores/<lang>.txt``.
 """
 import math
 import os
@@ -14,9 +18,10 @@ from pathlib import Path
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 HERE = Path(__file__).resolve().parent
-V6 = HERE.parent
-REPO = V6.parent.parent  # .../tokenizer_experiments (experiment1/code -> root)
-FLORES = REPO / "data_cleaning" / "flores"
+EXP1 = HERE.parent
+ROOT = EXP1.parent  # v7_github root
+DATA_ROOT = Path(os.environ.get("DATA_ROOT", "./data")).resolve()
+FLORES = DATA_ROOT / "flores"
 LANGS = ["hi", "bn", "mr", "ta", "te", "kn", "ml", "pa", "gu", "or", "as"]
 
 sys.path.insert(0, str(HERE))
@@ -64,22 +69,46 @@ def load_texts():
 
 
 def variants():
-    """Return list of (name, artifact_path) sorted in a useful order."""
-    art = V6 / "artifacts"
+    """Return list of (name, artifact_path) sorted in a useful order.
+
+    Discovers tokenizers in both ``experiment1/artifacts/`` (build outputs)
+    and ``<repo>/tokenizers/`` (shipped artifacts). Each must contain a
+    ``vocab.json`` and ``tokenizer_config.json``.
+    """
+    search = [EXP1 / "artifacts", ROOT / "tokenizers"]
     paths = []
-    for p in sorted(art.iterdir()):
-        if p.is_dir() and (p / "vocab.json").exists() \
-                and (p / "tokenizer_config.json").exists():
+    seen_names = set()
+    for art in search:
+        if not art.exists():
+            continue
+        for p in sorted(art.iterdir()):
+            if not p.is_dir():
+                continue
+            if not ((p / "vocab.json").exists()
+                    and (p / "tokenizer_config.json").exists()):
+                continue
+            if p.name.endswith(".bak_pre_v4base") or p.name.startswith("__"):
+                continue
+            if p.name in seen_names:
+                continue
+            seen_names.add(p.name)
             paths.append(p)
-    # Order: base GC first (no _M), then GC+BPE
+
     base = [p for p in paths if "_M" not in p.name]
     bpe = [p for p in paths if "_M" in p.name]
+
     def k_key(name):
-        # uitm_gc -> very large; uitm_gc_K500 -> 500, uitm_gc_K1k -> 1000
+        # uitm_gc -> very large; uitm_gc_K500 -> 500, uitm_gc_K1k -> 1000,
+        # uitm_gc_bpe_Kall_M32k -> very large (after the explicit-K configs)
         if "_K" not in name:
             return 10 ** 9
         s = name.split("_K", 1)[1].split("_")[0]
-        return int(s[:-1]) * 1000 if s.endswith("k") else int(s)
+        if s == "all":
+            return 10 ** 8
+        if s.endswith("k"):
+            return int(s[:-1]) * 1000
+        return int(s)
+
     base.sort(key=lambda p: k_key(p.name))
     bpe.sort(key=lambda p: k_key(p.name))
     return [(p.name, str(p)) for p in base + bpe]
@@ -92,14 +121,17 @@ def main():
 
     rows = variants()
     if not rows:
-        print("no variants found in v6/artifacts/")
+        print(f"no variants found under {EXP1 / 'artifacts'} "
+              f"or {ROOT / 'tokenizers'}")
         return
 
     header = f"{'tokenizer':<32s} {'fert':>7s} {'renyi':>8s} {'pct_freq':>9s} {'vocab':>9s}"
     print(header)
     print("-" * len(header))
 
-    out_csv = V6 / "artifacts" / "intrinsic.csv"
+    out_dir = EXP1 / "artifacts"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_csv = out_dir / "intrinsic.csv"
     import csv as _csv
     csv_rows = [("tokenizer", "fertility", "renyi_alpha2.5",
                  "percentile_freq_3_83", "vocab_size")]

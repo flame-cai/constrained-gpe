@@ -1,18 +1,10 @@
-"""Build the base GC tokenizer the v4 way (no PUA cache, no BPE).
+"""Build the base GC tokenizer in one shot (no PUA cache, no BPE).
 
-This replaces the v6/v7 cache pipeline (build_corpus_cache.py ->
-build_base_gc.py), which the v4 design does NOT match: it segmented
-per line instead of per word and never injected END_MARKERS. This
-script follows v4's build_gc_tokenizer.py procedure:
-
-  1. For every word in the 3 corpora: GC-segment word + " ".
+Procedure:
+  1. For every word in the 3 training corpora: GC-segment word + " ".
   2. vocab = specials + most-common GCs (cap GC_TARGET_VOCAB) +
      forced END_MARKERS (every script's virama + IPA tie bar).
   3. No <extra_id_*> sentinels.
-
-Unlike v4, orphan dependent vowel signs are NOT stripped before
-counting -- the regular segmenter splits them off as their own
-clusters anyway, so the cleanup changed the vocab by only ~5 tokens.
 
 The GC segmenter is gc_segment.get_gc_tokens -- the same module the
 runtime UITMGCBPETokenizer inlines -- so the vocab and inference-time
@@ -22,7 +14,9 @@ off (regular GC), not attached (the phonetic variant).
 Packaged as UITMGCBPETokenizer with an empty merges.txt (= base GC).
 
 Env:
-  OUT_DIR  (default v7/experiment1/artifacts/uitm_gc_v4base)
+  DATA_ROOT  (default ``./data``)  expects the three subcorpora under
+             ``<DATA_ROOT>/data_cleaning/``.
+  OUT_DIR    (default experiment1/artifacts/uitm_gc)
 """
 import json
 import os
@@ -35,12 +29,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EXP1 = HERE.parent
-REPO = EXP1.parent.parent  # .../tokenizer_experiments (v7/experiment1/code -> root)
-DATA = REPO / "data_cleaning"
+DATA_ROOT = Path(os.environ.get("DATA_ROOT", "./data")).resolve()
 CORPUS_DIRS = [
-    DATA / "raw_clean_100k_v2",
-    DATA / "ipa_100k_cleaned_v3",
-    DATA / "itrans_100k_cleaned_v2",
+    DATA_ROOT / "data_cleaning" / "raw_clean_100k_v2",
+    DATA_ROOT / "data_cleaning" / "ipa_100k_cleaned_v3",
+    DATA_ROOT / "data_cleaning" / "itrans_100k_cleaned_v2",
 ]
 LANGS = ["hi", "bn", "mr", "ta", "te", "kn", "ml", "pa", "gu", "or", "as"]
 GC_TARGET_VOCAB = 200_000  # cap; in practice the GC inventory is far smaller
@@ -51,7 +44,7 @@ from gc_segment import get_gc_tokens, END_MARKERS
 
 def main():
     out = Path(os.environ.get(
-        "OUT_DIR", str(EXP1 / "artifacts" / "uitm_gc_v4base")))
+        "OUT_DIR", str(EXP1 / "artifacts" / "uitm_gc")))
 
     # ---- 1. count grapheme clusters ----
     print("[1/3] counting grapheme clusters from:")

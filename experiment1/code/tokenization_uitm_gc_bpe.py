@@ -1,11 +1,11 @@
-"""v6 GC + BPE tokenizer (unified base-GC / GC+BPE).
+"""GC + BPE tokenizer (unified base-GC / GC+BPE).
 
   - Base GC: load with an empty merges.txt.
   - GC + BPE: load with merges.txt populated.
 
 Inference:
-  1) run get_gc_tokens(text) on the full input (with the v4-style
-     space→'_' combining-mark trick so end-of-word GCs carry '_').
+  1) run get_gc_tokens(text) on the full input (with the space→'_'
+     trick so end-of-word GCs carry the boundary marker '_').
   2) for each GC: if in vocab keep it; else decompose to characters
      (each char that's in vocab, else <unk>).
   3) apply BPE merges greedy-by-rank over the resulting sequence.
@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Tuple
 from transformers import PreTrainedTokenizer
 
 
-# ---------- inlined GC segmenter (v4 algorithm) ----------
+# ---------- inlined GC segmenter ----------
 COMBINING_MARKS = frozenset({
     '_',
     '्', 'ँ', 'ं', 'ः', 'ा', 'ि', 'ी', 'ु', 'ू', 'ृ', 'ॄ', 'ॢ', 'ॣ',

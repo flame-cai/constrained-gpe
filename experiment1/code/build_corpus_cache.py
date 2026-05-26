@@ -1,17 +1,25 @@
-"""v6 step 1: GC-tokenize the 3 corpora (raw + IPA + ITRANS) into a
-master PUA cache, and produce a master GC-frequency table.
+"""Step 1: GC-tokenize the training corpora into a master PUA cache and
+produce a master GC-frequency table.
 
-Outputs:
-  v6/_cache/master_gc_freq.json   -- { "<GC>": count, ... }
-  v6/_cache/master_gc_to_pua.json -- { "<GC>": "<single PUA char>", ... }
-  v6/_cache/master_pua.txt        -- one PUA-encoded line per source line
+Outputs (under ``experiment1/_cache/``):
+  master_gc_freq.json    -- { "<GC>": count, ... }
+  master_gc_to_pua.json  -- { "<GC>": "<single PUA char>", ... }
+  master_pua.txt         -- one PUA-encoded line per source line
 
-Each subsequent build (base GC, GC+BPE) starts from this cache: it
-chooses top-K GCs + char fallback and re-encodes the master PUA file
-through its own (smaller) PUA mapping with char-decomposition for
-non-top-K GCs. That's much cheaper than re-tokenizing the corpus.
+Subsequent builds (``build_gc_bpe.py``) start from this cache: they choose
+the top-K GCs and a char-fallback alphabet, then re-encode the master PUA
+file through their own (smaller) PUA mapping with char-decomposition for
+the non-top-K GCs. That is much cheaper than re-tokenizing the corpus.
+
+Env:
+  DATA_ROOT  (default ``./data``)
+             expected to contain the three training subcorpora:
+             ``raw_clean_100k_v2/<lang>.txt``,
+             ``ipa_100k_cleaned_v3/<lang>.txt``,
+             ``itrans_100k_cleaned_v2/<lang>.txt``.
 """
 import json
+import os
 import sys
 import time
 import unicodedata
@@ -19,16 +27,17 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-V6 = HERE.parent
-REPO = V6.parent.parent  # .../tokenizer_experiments (experiment1/code -> root)
-DATA = REPO / "data_cleaning"
+EXP1 = HERE.parent
+
+DATA_ROOT = Path(os.environ.get("DATA_ROOT", "./data")).resolve()
 CORPUS_DIRS = [
-    DATA / "raw_clean_100k_v2",
-    DATA / "ipa_100k_cleaned_v3",
-    DATA / "itrans_100k_cleaned_v2",
+    DATA_ROOT / "data_cleaning" / "raw_clean_100k_v2",
+    DATA_ROOT / "data_cleaning" / "ipa_100k_cleaned_v3",
+    DATA_ROOT / "data_cleaning" / "itrans_100k_cleaned_v2",
 ]
 LANGS = ["hi", "bn", "mr", "ta", "te", "kn", "ml", "pa", "gu", "or", "as"]
-CACHE = V6 / "_cache"
+
+CACHE = EXP1 / "_cache"
 CACHE.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, str(HERE))
@@ -40,9 +49,8 @@ def line_to_gcs(line: str) -> list:
 
     Each word is segmented as ``word + " "``, so every word-final GC --
     including the line-final word's -- carries the '_' boundary marker.
-    This matches v4 / build_base_gc_v4style.py and guarantees the BPE
-    trainer (which gets an ASCII space after every '_'-ending GC) can
-    never learn a merge that spans a word boundary.
+    This guarantees the BPE trainer (which gets an ASCII space after every
+    '_'-ending GC) can never learn a merge that spans a word boundary.
     """
     toks = []
     for word in line.split():
@@ -73,7 +81,7 @@ def main():
         return
 
     # ---- pass 1: collect master vocab + freq ----
-    print("[pass 1] scanning corpora to build master GC vocab")
+    print(f"[pass 1] scanning corpora under {DATA_ROOT} to build master GC vocab")
     freq: Counter = Counter()
     t0 = time.time()
     n_lines = 0

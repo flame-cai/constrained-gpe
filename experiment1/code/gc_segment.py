@@ -1,8 +1,8 @@
 """Grapheme-cluster segmentation for Indic + IPA + ITRANS corpora.
 
-Self-contained: no dependency on v4/v5.
+Self-contained: no external dependencies.
 
-Algorithm (matches the v4 design):
+Algorithm:
   - Replace spaces with '_' and treat '_' as a combining mark so each word's
     final GC carries a '_' suffix (this lets the BPE trainer learn merges
     that span the implicit word boundary).

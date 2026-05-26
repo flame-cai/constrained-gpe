@@ -1,25 +1,29 @@
-"""v6 step 3: build GC + BPE tokenizer at a given (K, M).
+"""Step 3: build a GC+BPE tokenizer at a given (K, M).
 
 Procedure:
-  1. Read the master GC freq table.
-  2. Select top-K GCs and char-fallback alphabet (same as build_base_gc).
-  3. Build a fresh PUA mapping over (top-K ∪ chars).
+  1. Read the master GC freq table (built by ``build_corpus_cache.py``).
+  2. Select the top-K GCs and the char-fallback alphabet.
+  3. Build a fresh PUA mapping over (top-K GCs ∪ chars).
   4. Re-encode the master PUA corpus through that mapping, decomposing
      non-top-K GCs into character sequences.
   5. Train M BPE merges on the re-encoded PUA corpus using HF tokenizers.
   6. Map merges back to GC space; write vocab.json + merges.txt + config.
 
+Setting K ≥ (master vocab size) keeps every GC atomic and turns this into
+a plain "BPE on top of the full GC alphabet" tokenizer (no rare-GC
+char-decomposition); M then controls how many multi-GC merges are added
+on top of the GC base.
+
 Re-encoded PUA caches are stored at
-  v6/_cache/pua_K<K>_wb.txt
+  experiment1/_cache/pua_K<K>_wb.txt
 ("wb" = word-boundary-separated: a space follows every word-final GC so
-the BPE trainer's Whitespace pre-tokenizer never learns merges that
-span word boundaries). A subsequent (K, M) with the same K skips the
-re-encoding step.
+the BPE trainer's Whitespace pre-tokenizer never learns merges that span
+word boundaries). A subsequent (K, M) with the same K skips re-encoding.
 
 Env:
-  V6_K        (default 1000)
-  V6_M        (default 1000)
-  V6_OUT      (default v6/artifacts/uitm_gc_bpe_K<K>_M<M>)
+  BPE_K     (default 1000)   top-K GCs kept atomic
+  BPE_M     (default 1000)   number of BPE merges to train
+  BPE_OUT   (default experiment1/artifacts/uitm_gc_bpe_K<K>_M<M>)
 """
 import json
 import os
@@ -30,8 +34,8 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 HERE = Path(__file__).resolve().parent
-V6 = HERE.parent
-CACHE = V6 / "_cache"
+EXP1 = HERE.parent
+CACHE = EXP1 / "_cache"
 sys.path.insert(0, str(HERE))
 
 
@@ -49,13 +53,14 @@ def pua_iter():
 
 
 def main():
-    K = int(os.environ.get("V6_K", "1000"))
-    M = int(os.environ.get("V6_M", "1000"))
+    K = int(os.environ.get("BPE_K", "1000"))
+    M = int(os.environ.get("BPE_M", "1000"))
     OUT = Path(os.environ.get(
-        "V6_OUT", str(V6 / "artifacts" / f"uitm_gc_bpe_K{_label(K)}_M{_label(M)}")))
+        "BPE_OUT",
+        str(EXP1 / "artifacts" / f"uitm_gc_bpe_K{_label(K)}_M{_label(M)}")))
 
     # ---- 1. master vocab + master PUA ----
-    print(f"[1/5] loading master GC freq + PUA mapping")
+    print("[1/5] loading master GC freq + PUA mapping")
     freq = json.loads((CACHE / "master_gc_freq.json").read_text(encoding="utf-8"))
     master_gc_to_pua: Dict[str, str] = json.loads(
         (CACHE / "master_gc_to_pua.json").read_text(encoding="utf-8"))
@@ -147,7 +152,7 @@ def main():
     tk.train([str(NEW_PUA)], trainer)
 
     # ---- 5. map merges back + package ----
-    print(f"\n[5/5] mapping merges back to GC space and packaging")
+    print("\n[5/5] mapping merges back to GC space and packaging")
     state = json.loads(tk.to_str())
     merges_pua: List[Tuple[str, str]] = []
     for m in state.get("model", {}).get("merges", []):

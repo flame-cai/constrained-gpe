@@ -4,8 +4,9 @@
 
 ```
 tokenizers/
-  uitm_gc/        base grapheme-cluster tokenizer
-  uitm_gc_bpe/    grapheme-cluster + BPE tokenizer
+  uitm_gc/          grapheme-cluster tokenizer
+  uitm_gc_bpe_100k/    GPE tokenizer
+  uitm_gc_bpe_c/    constrained GPE tokenizer
 experiment1/code/ tokenizer construction, intrinsic metrics
 experiment2/code/ NER architecture sweep
 experiment3/code/ downstream 5-task sweep (translit, g2p, ner, ud_lemma, unimorph)
