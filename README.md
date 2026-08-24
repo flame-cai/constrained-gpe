@@ -1,5 +1,8 @@
 # Performance of Grapheme-Based Tokenizers on Word-level and Natural Language Understanding tasks for Indic Languages
 
+[Shagun Dwivedi](https://shagundwivedi.github.io) · [Mohammad Saquib](https://www.linkedin.com/in/senpai777/) · [Kaushik Gopalan](https://www.linkedin.com/in/kaushik-gopalan-b6533624/?originalSubdomain=in)  
+Findings of the 2026 Conference of Empirical Methods in Natural Language Processing
+
 ## Layout
 
 ```
